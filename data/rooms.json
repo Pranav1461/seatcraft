@@ -1,0 +1,46 @@
+[
+  {
+    "id": "room-101",
+    "name": "Room 101 — Ground Floor",
+    "floor": 0,
+    "rows": 6,
+    "cols": 8,
+    "cells": [
+      { "r": 0, "c": 0, "type": "accessible" },
+      { "r": 0, "c": 7, "type": "accessible" },
+      { "r": 1, "c": 0, "type": "accessible" },
+      { "r": 0, "c": 3, "type": "pillar" },
+      { "r": 2, "c": 4, "type": "pillar" },
+      { "r": 1, "c": 1, "type": "broken" },
+      { "r": 3, "c": 5, "type": "broken" },
+      { "r": 5, "c": 2, "type": "broken" }
+    ]
+  },
+  {
+    "id": "room-102",
+    "name": "Room 102 — First Floor",
+    "floor": 1,
+    "rows": 6,
+    "cols": 8,
+    "cells": [
+      { "r": 0, "c": 0, "type": "accessible" },
+      { "r": 2, "c": 3, "type": "pillar" },
+      { "r": 2, "c": 4, "type": "pillar" },
+      { "r": 1, "c": 6, "type": "broken" },
+      { "r": 4, "c": 1, "type": "broken" }
+    ]
+  },
+  {
+    "id": "lab-201",
+    "name": "Lab 201 — Block B",
+    "floor": 2,
+    "rows": 5,
+    "cols": 8,
+    "cells": [
+      { "r": 0, "c": 0, "type": "accessible" },
+      { "r": 1, "c": 4, "type": "pillar" },
+      { "r": 3, "c": 2, "type": "broken" },
+      { "r": 4, "c": 6, "type": "broken" }
+    ]
+  }
+]

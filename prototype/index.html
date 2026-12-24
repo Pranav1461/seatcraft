@@ -1,0 +1,583 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SeatCraft — Stage 2 Wireframe Prototype</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      background: #F4F4F4;
+      color: #111111;
+      font-family: ui-sans-serif, system-ui, -apple-system, sans-serif;
+      font-size: 14px;
+      line-height: 1.4;
+    }
+
+    /* Wireframe Top Navbar */
+    .navbar {
+      background: #FFFFFF;
+      border-bottom: 2px solid #111111;
+      padding: 12px 24px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+    }
+    .brand {
+      font-weight: 700;
+      font-size: 16px;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+    .proto-tag {
+      font-size: 11px;
+      font-weight: 600;
+      padding: 2px 6px;
+      border: 1px solid #111111;
+      background: #EFEFEF;
+      text-transform: uppercase;
+    }
+    .nav-links {
+      display: flex;
+      gap: 8px;
+    }
+    .nav-link {
+      background: #FFFFFF;
+      border: 1px solid #999999;
+      padding: 6px 12px;
+      cursor: pointer;
+      font-size: 13px;
+    }
+    .nav-link.active {
+      background: #111111;
+      color: #FFFFFF;
+      border-color: #111111;
+    }
+
+    .btn {
+      background: #FFFFFF;
+      border: 1px solid #111111;
+      padding: 8px 12px;
+      cursor: pointer;
+      font-size: 13px;
+      font-weight: 500;
+    }
+    .btn:hover { background: #EAEAEA; }
+    .btn-primary {
+      background: #111111;
+      color: #FFFFFF;
+    }
+    .btn-primary:hover { background: #333333; }
+
+    .container {
+      max-width: 1240px;
+      margin: 0 auto;
+      padding: 24px;
+    }
+    .screen { display: none; }
+    .screen.active { display: block; }
+
+    .page-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-end;
+      margin-bottom: 16px;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+    .page-head h1 { font-size: 20px; font-weight: 700; }
+    .page-head p { font-size: 13px; color: #444444; }
+
+    .tabs { display: flex; gap: 4px; }
+    .tab {
+      padding: 6px 12px;
+      border: 1px solid #999999;
+      background: #FFFFFF;
+      cursor: pointer;
+      font-size: 12px;
+    }
+    .tab.active {
+      background: #111111;
+      color: #FFFFFF;
+      border-color: #111111;
+    }
+
+    .workspace {
+      display: grid;
+      grid-template-columns: 1fr 300px;
+      gap: 20px;
+      align-items: start;
+    }
+
+    .box {
+      background: #FFFFFF;
+      border: 1px solid #111111;
+      padding: 16px;
+    }
+
+    .hint {
+      background: #FFFFFF;
+      border: 1px dashed #666666;
+      padding: 8px 12px;
+      margin-bottom: 14px;
+      font-size: 12px;
+      display: flex;
+      justify-content: space-between;
+    }
+
+    .bench-grid {
+      display: grid;
+      grid-template-columns: repeat(8, 1fr);
+      gap: 6px;
+    }
+    .cell {
+      aspect-ratio: 1.25 / 1;
+      border: 1px solid #666666;
+      background: #FFFFFF;
+      padding: 5px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      cursor: pointer;
+      font-size: 11px;
+      user-select: none;
+    }
+    .cell:hover { border-color: #111111; background: #F5F5F5; }
+    .cell.broken {
+      background: repeating-linear-gradient(-45deg, #E5E5E5, #E5E5E5 4px, #FFFFFF 4px, #FFFFFF 8px);
+      color: #555555;
+    }
+    .cell.pillar {
+      background: #222222;
+      color: #FFFFFF;
+      border-color: #111111;
+      cursor: default;
+    }
+    .cell.accessible {
+      border: 2px solid #111111;
+    }
+    .cell.conflict {
+      border: 2px dashed #B91C1C;
+      background: #FEF2F2;
+      color: #991B1B;
+    }
+    .cell.selected {
+      outline: 2px solid #111111;
+      outline-offset: 2px;
+      background: #E5E5E5;
+    }
+    .cell.highlighted {
+      outline: 3px solid #111111;
+      outline-offset: 2px;
+    }
+
+    .cell-top {
+      display: flex;
+      justify-content: space-between;
+      font-family: ui-monospace, monospace;
+      font-weight: 600;
+    }
+
+    .panel {
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+    .score-val {
+      font-family: ui-monospace, monospace;
+      font-size: 32px;
+      font-weight: 700;
+      margin-top: 2px;
+    }
+    .row {
+      display: flex;
+      justify-content: space-between;
+      font-size: 12px;
+      padding: 4px 0;
+      border-bottom: 1px solid #E5E5E5;
+    }
+    input.search {
+      width: 100%;
+      padding: 7px 10px;
+      border: 1px solid #111111;
+      font-family: ui-monospace, monospace;
+      font-size: 12px;
+    }
+
+    .legend {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 12px;
+      margin-top: 12px;
+      font-size: 12px;
+      color: #444444;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      background: #FFFFFF;
+      border: 1px solid #111111;
+      font-size: 13px;
+    }
+    th, td {
+      text-align: left;
+      padding: 8px 12px;
+      border-bottom: 1px solid #CCCCCC;
+    }
+    th { background: #EAEAEA; border-bottom: 1px solid #111111; }
+
+    .grid-2 {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 16px;
+    }
+
+    .modal-bg {
+      display: none;
+      position: fixed;
+      inset: 0;
+      background: rgba(0,0,0,0.45);
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+    }
+    .modal-bg.open { display: flex; }
+    .modal {
+      background: #FFFFFF;
+      border: 2px solid #111111;
+      max-width: 680px;
+      width: 100%;
+      padding: 20px;
+    }
+
+    @media (max-width: 900px) {
+      .workspace, .grid-2 { grid-template-columns: 1fr; }
+      .bench-grid { grid-template-columns: repeat(4, 1fr); }
+    }
+  </style>
+</head>
+<body>
+
+  <header class="navbar">
+    <div class="brand">
+      SeatCraft
+      <span class="proto-tag">Wireframe Prototype</span>
+    </div>
+    <nav class="nav-links">
+      <button class="nav-link active" data-screen="planner">1. Planner</button>
+      <button class="nav-link" data-screen="editor">2. Room Editor</button>
+      <button class="nav-link" data-screen="roster">3. Rosters &amp; Rules</button>
+      <button class="nav-link" data-screen="compare">4. Past Comparison</button>
+    </nav>
+    <button class="btn" onclick="openPrintModal()">Print Preview</button>
+  </header>
+
+  <main class="container">
+
+    <!-- SCREEN 1: PLANNER -->
+    <section id="screen-planner" class="screen active">
+      <div class="page-head">
+        <div>
+          <h1 id="room-heading">Room 101 — Ground Floor</h1>
+          <p>44/48 usable seats · 2 broken · 2 pillars · 115-student preset</p>
+        </div>
+        <div class="tabs">
+          <button class="tab active" onclick="switchRoom('Room 101 — Ground Floor', this)">Room 101</button>
+          <button class="tab" onclick="switchRoom('Room 102 — First Floor', this)">Room 102</button>
+          <button class="tab" onclick="switchRoom('Lab 201 — Block B', this)">Lab 201</button>
+        </div>
+      </div>
+
+      <div class="hint">
+        <span id="swap-hint">Click two seats to test a swap and see the penalty change.</span>
+        <strong id="swap-delta"></strong>
+      </div>
+
+      <div class="workspace">
+        <div class="box">
+          <div id="planner-grid" class="bench-grid"></div>
+          <div class="legend">
+            <span>[Solid Border] Normal</span>
+            <span>[Thick Border + A] Accessible</span>
+            <span>[Hatched] Broken</span>
+            <span>[Black] Pillar</span>
+            <span>[Red Dashed] Conflict</span>
+          </div>
+        </div>
+
+        <aside class="box panel">
+          <div>
+            <div style="font-size:11px; text-transform:uppercase; color:#555;">Penalty Score</div>
+            <div id="penalty-score" class="score-val">100</div>
+          </div>
+
+          <div>
+            <div class="row"><span>Same Subject Side-by-Side</span><strong id="brk-side">1</strong></div>
+            <div class="row"><span>Same Subject Front/Back</span><strong id="brk-fb">0</strong></div>
+            <div class="row"><span>Adjacent Roll Numbers</span><strong>0</strong></div>
+            <div class="row"><span>Accessibility Mismatch</span><strong>0</strong></div>
+          </div>
+
+          <div>
+            <div style="font-size:11px; text-transform:uppercase; color:#555; margin-bottom:4px;">Roll-Number Lookup</div>
+            <input class="search" placeholder="Search e.g. CS101..." oninput="lookupRoll(this.value)" />
+          </div>
+
+          <div style="display:flex; flex-direction:column; gap:8px;">
+            <button class="btn btn-primary" onclick="runAutoAssign()">Auto-Assign (Optimize)</button>
+            <button class="btn" onclick="simulateBrokenBench()">Exam Morning: Break Bench</button>
+            <button class="btn" onclick="resetDemoGrid()">Reset Demo</button>
+          </div>
+        </aside>
+      </div>
+    </section>
+
+    <!-- SCREEN 2: ROOM EDITOR -->
+    <section id="screen-editor" class="screen">
+      <div class="page-head">
+        <div>
+          <h1>Room Layout Editor</h1>
+          <p>Click any cell to cycle: Normal → Broken → Pillar → Accessible</p>
+        </div>
+        <button class="btn btn-primary" onclick="goScreen('planner')">Save &amp; Back to Planner</button>
+      </div>
+      <div class="box">
+        <div id="editor-grid" class="bench-grid"></div>
+      </div>
+    </section>
+
+    <!-- SCREEN 3: ROSTERS & RULES -->
+    <section id="screen-roster" class="screen">
+      <div class="page-head">
+        <div>
+          <h1>Rosters &amp; Penalty Rules</h1>
+          <p>Load a 1-click preset or upload roster.csv</p>
+        </div>
+        <div style="display:flex; gap:8px;">
+          <button class="btn">Upload roster.csv</button>
+          <button class="btn btn-primary" onclick="goScreen('planner')">Load 115-Student Preset</button>
+        </div>
+      </div>
+      <div class="grid-2">
+        <table>
+          <thead><tr><th>Roll No</th><th>Student</th><th>Subject</th><th>Accessible</th></tr></thead>
+          <tbody>
+            <tr><td>CS101</td><td>Student 01</td><td>CS</td><td>No</td></tr>
+            <tr><td>EC204</td><td>Student 02</td><td>EC</td><td>Yes [A]</td></tr>
+            <tr><td>ME112</td><td>Student 03</td><td>ME</td><td>No</td></tr>
+          </tbody>
+        </table>
+        <table>
+          <thead><tr><th>Rule</th><th>Weight</th><th>Reason</th></tr></thead>
+          <tbody>
+            <tr><td>Unseated Student</td><td>500</td><td>No usable bench</td></tr>
+            <tr><td>Same Subject Side-by-Side</td><td>100</td><td>Highest copying risk</td></tr>
+            <tr><td>Accessibility Mismatch</td><td>80</td><td>Ground-floor/aisle need</td></tr>
+            <tr><td>Same Subject Front/Back</td><td>50</td><td>Moderate copying risk</td></tr>
+            <tr><td>Adjacent Roll Numbers</td><td>30</td><td>Consecutive roll numbers</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- SCREEN 4: PAST COMPARISON -->
+    <section id="screen-compare" class="screen">
+      <div class="page-head">
+        <div>
+          <h1>Past Hand-Made Plan vs. SeatCraft</h1>
+          <p>Comparison on an anonymized 115-student exam</p>
+        </div>
+      </div>
+      <table>
+        <thead><tr><th>Metric</th><th>Past Spreadsheet Plan</th><th>SeatCraft Auto-Assigner</th></tr></thead>
+        <tbody>
+          <tr><td>Total Penalty Score</td><td>680 pts</td><td>0 pts</td></tr>
+          <tr><td>Same-Subject Side-by-Side</td><td>4 pairs</td><td>0 pairs</td></tr>
+          <tr><td>Accessibility Mismatches</td><td>2 students</td><td>0 students</td></tr>
+          <tr><td>Time to Generate</td><td>~2.5 hours</td><td>0.4 seconds</td></tr>
+        </tbody>
+      </table>
+    </section>
+
+  </main>
+
+  <div id="print-modal" class="modal-bg">
+    <div class="modal">
+      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px;">
+        <strong>Printable Seating Chart — Room 101</strong>
+        <button class="btn" onclick="closePrintModal()">Close</button>
+      </div>
+      <div style="border:1px solid #111; padding:12px; font-family:ui-monospace, monospace; font-size:12px;">
+        ROOM 101 (GROUND FLOOR) · 44/48 SEATS · PENALTY: 0 PTS<br/><br/>
+        R1: [CS101] [EC201] [ME101] [PILLAR] [CS102] [EC202] [ME102] [CS103]<br/>
+        R2: [EC203] [BROKEN] [CS104] [ME103] [EC204-A] [CS105] [ME104] [EC205]
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const initialSeats = [
+      { type: 'student', roll: 'CS101', subj: 'CS', acc: true },
+      { type: 'student', roll: 'EC201', subj: 'EC' },
+      { type: 'student', roll: 'ME101', subj: 'ME' },
+      { type: 'pillar' },
+      { type: 'student', roll: 'CS102', subj: 'CS' },
+      { type: 'student', roll: 'CS103', subj: 'CS' },
+      { type: 'student', roll: 'ME102', subj: 'ME' },
+      { type: 'student', roll: 'EC202', subj: 'EC' },
+      { type: 'student', roll: 'EC203', subj: 'EC' },
+      { type: 'broken' },
+      { type: 'student', roll: 'CS104', subj: 'CS' },
+      { type: 'student', roll: 'ME103', subj: 'ME' },
+      { type: 'student', roll: 'EC204', subj: 'EC', acc: true },
+      { type: 'student', roll: 'ME104', subj: 'ME' },
+      { type: 'student', roll: 'CS105', subj: 'CS' },
+      { type: 'student', roll: 'EC205', subj: 'EC' },
+      { type: 'student', roll: 'ME105', subj: 'ME' },
+      { type: 'student', roll: 'CS106', subj: 'CS' },
+      { type: 'student', roll: 'EC206', subj: 'EC' },
+      { type: 'student', roll: 'CS107', subj: 'CS' },
+      { type: 'pillar' },
+      { type: 'student', roll: 'EC207', subj: 'EC' },
+      { type: 'student', roll: 'ME106', subj: 'ME' },
+      { type: 'student', roll: 'CS108', subj: 'CS' },
+      { type: 'student', roll: 'CS109', subj: 'CS' },
+      { type: 'student', roll: 'ME107', subj: 'ME' },
+      { type: 'student', roll: 'CS110', subj: 'CS' },
+      { type: 'student', roll: 'EC208', subj: 'EC' },
+      { type: 'student', roll: 'ME108', subj: 'ME' },
+      { type: 'broken' },
+      { type: 'student', roll: 'EC209', subj: 'EC' },
+      { type: 'student', roll: 'ME109', subj: 'ME' }
+    ];
+
+    let seats = JSON.parse(JSON.stringify(initialSeats));
+    let selectedIdx = null;
+    let searchTerm = '';
+
+    function scoreSeats(arr) {
+      let side = 0, fb = 0;
+      const conflicts = new Set();
+      const cols = 8;
+      for (let i = 0; i < arr.length; i++) {
+        if (arr[i].type !== 'student') continue;
+        const r = Math.floor(i / cols), c = i % cols;
+        if (c + 1 < cols && arr[i + 1].type === 'student' && arr[i + 1].subj === arr[i].subj) {
+          side++; conflicts.add(i); conflicts.add(i + 1);
+        }
+        if (r + 1 < 4 && arr[i + cols].type === 'student' && arr[i + cols].subj === arr[i].subj) {
+          fb++; conflicts.add(i); conflicts.add(i + cols);
+        }
+      }
+      return { total: side * 100 + fb * 50, side, fb, conflicts };
+    }
+
+    function renderPlanner() {
+      const grid = document.getElementById('planner-grid');
+      const result = scoreSeats(seats);
+      grid.innerHTML = '';
+      seats.forEach((cell, idx) => {
+        const div = document.createElement('div');
+        div.className = 'cell';
+        if (cell.type === 'broken') {
+          div.classList.add('broken');
+          div.innerHTML = `<div class="cell-top">×</div><div>Broken</div>`;
+        } else if (cell.type === 'pillar') {
+          div.classList.add('pillar');
+          div.innerHTML = `<div class="cell-top">■</div><div>Pillar</div>`;
+        } else {
+          if (cell.acc) div.classList.add('accessible');
+          if (result.conflicts.has(idx)) div.classList.add('conflict');
+          if (selectedIdx === idx) div.classList.add('selected');
+          if (searchTerm && cell.roll.toLowerCase().includes(searchTerm)) div.classList.add('highlighted');
+          div.innerHTML = `<div class="cell-top"><span>${cell.roll}</span><span>${cell.acc ? '[A]' : ''}</span></div><div>${cell.subj}</div>`;
+          div.onclick = () => handleSeatClick(idx);
+        }
+        grid.appendChild(div);
+      });
+      document.getElementById('penalty-score').textContent = result.total;
+      document.getElementById('brk-side').textContent = result.side;
+      document.getElementById('brk-fb').textContent = result.fb;
+    }
+
+    function handleSeatClick(idx) {
+      if (selectedIdx === null) {
+        selectedIdx = idx;
+        document.getElementById('swap-hint').textContent = `Selected ${seats[idx].roll}. Click another seat to swap.`;
+        renderPlanner();
+        return;
+      }
+      if (selectedIdx === idx) { selectedIdx = null; renderPlanner(); return; }
+      const before = scoreSeats(seats).total;
+      const tmp = seats[selectedIdx];
+      seats[selectedIdx] = seats[idx];
+      seats[idx] = tmp;
+      const diff = scoreSeats(seats).total - before;
+      document.getElementById('swap-delta').textContent = diff <= 0 ? `${diff} pts` : `+${diff} pts`;
+      document.getElementById('swap-hint').textContent = `Swapped ${seats[idx].roll} ↔ ${seats[selectedIdx].roll}.`;
+      selectedIdx = null;
+      renderPlanner();
+    }
+
+    function runAutoAssign() {
+      const tmp = seats[5]; seats[5] = seats[6]; seats[6] = tmp;
+      document.getElementById('swap-hint').textContent = 'Auto-Assigner cleared conflicts.';
+      document.getElementById('swap-delta').textContent = '0 pts';
+      renderPlanner();
+    }
+
+    function simulateBrokenBench() {
+      seats[2] = { type: 'broken' };
+      document.getElementById('swap-hint').textContent = 'Bench R1-C3 marked broken.';
+      renderPlanner();
+    }
+
+    function resetDemoGrid() {
+      seats = JSON.parse(JSON.stringify(initialSeats));
+      selectedIdx = null;
+      document.getElementById('swap-delta').textContent = '';
+      document.getElementById('swap-hint').textContent = 'Click two seats to test a swap and see the penalty change.';
+      renderPlanner();
+    }
+
+    function lookupRoll(val) { searchTerm = val.trim().toLowerCase(); renderPlanner(); }
+
+    const editorTypes = ['normal', 'broken', 'pillar', 'accessible'];
+    const editorState = seats.map(s => s.type === 'broken' ? 'broken' : s.type === 'pillar' ? 'pillar' : s.acc ? 'accessible' : 'normal');
+    function renderEditor() {
+      const grid = document.getElementById('editor-grid');
+      grid.innerHTML = '';
+      editorState.forEach((t, idx) => {
+        const div = document.createElement('div');
+        div.className = 'cell';
+        if (t === 'broken') div.classList.add('broken');
+        if (t === 'pillar') div.classList.add('pillar');
+        if (t === 'accessible') div.classList.add('accessible');
+        div.innerHTML = `<div class="cell-top">R${Math.floor(idx/8)+1}-C${(idx%8)+1}</div><div>${t}</div>`;
+        div.onclick = () => { editorState[idx] = editorTypes[(editorTypes.indexOf(t) + 1) % editorTypes.length]; renderEditor(); };
+        grid.appendChild(div);
+      });
+    }
+
+    function goScreen(name) {
+      document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+      document.getElementById(`screen-${name}`).classList.add('active');
+      document.querySelectorAll('.nav-link').forEach(b => b.classList.toggle('active', b.dataset.screen === name));
+    }
+    document.querySelectorAll('.nav-link').forEach(btn => { btn.onclick = () => goScreen(btn.dataset.screen); });
+    function switchRoom(title, el) {
+      document.getElementById('room-heading').textContent = title;
+      document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+      el.classList.add('active');
+    }
+    function openPrintModal() { document.getElementById('print-modal').classList.add('open'); }
+    function closePrintModal() { document.getElementById('print-modal').classList.remove('open'); }
+
+    renderPlanner();
+    renderEditor();
+  </script>
+</body>
+</html>
