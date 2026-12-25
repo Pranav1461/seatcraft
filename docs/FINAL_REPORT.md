@@ -1,8 +1,8 @@
 # SeatCraft — Final Project Report (Stage 5)
 
 **Domain:** Exam Administration & Optimization  
-**Live Frontend (Vercel):** `https://<your-vercel-app>.vercel.app`  
-**Live Backend API (Render):** `https://<your-render-service>.onrender.com`  
+**Live Frontend (Vercel):** `https://seatcraft-ukkk.vercel.app`  
+**Live Backend API (Render):** `https://seatcraft-backend-8gb3.onrender.com`  
 **GitHub Repository:** `https://github.com/Pranav1461/seatcraft`  
 **Demo Video:** `https://<your-video-link>`
 
