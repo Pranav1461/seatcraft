@@ -340,6 +340,7 @@ export default function App() {
   const [railCollapsed, setRailCollapsed] = useState<boolean>(false);
   const [busy, setBusy] = useState<boolean>(false);
   const [initializing, setInitializing] = useState<boolean>(true);
+  const [initStatus, setInitStatus] = useState<string>('Fetching rooms and roster…');
   const [toast, setToast] = useState<ToastState | null>(null);
   const [confirmDialog, setConfirmDialog] = useState<ConfirmDialogState | null>(null);
   const [roomFormError, setRoomFormError] = useState<string | null>(null);
@@ -386,45 +387,83 @@ export default function App() {
   }, [rules, prefs, examMeta]);
 
   useEffect(() => {
+    let cancelled = false;
+    let retryTimer: number | undefined;
+    const MAX_ATTEMPTS = 8;
+    const RETRY_DELAY_MS = 4000;
+
     async function init() {
-      try {
-        const [roomsRes, presetRes] = await Promise.all([
-          fetch(`${API_BASE}/api/rooms`),
-          fetch(`${API_BASE}/api/rosters/preset`),
-        ]);
-        const roomsData = await roomsRes.json();
-        const presetData = await presetRes.json();
-        let initialRooms: Room[] = roomsData.rooms;
-        try {
-          const parsed = JSON.parse(localStorage.getItem('seatcraft_rooms') || 'null');
-          if (Array.isArray(parsed) && parsed.length > 0 && parsed.every(isValidRoom)) {
-            initialRooms = parsed;
-          }
-        } catch {
-          localStorage.removeItem('seatcraft_rooms');
+      let lastErr: unknown;
+      for (let attempt = 1; attempt <= MAX_ATTEMPTS; attempt++) {
+        if (cancelled) return;
+        if (attempt > 1) {
+          setInitStatus(`Waking up server… (attempt ${attempt}/${MAX_ATTEMPTS})`);
         }
-        let initialStudents: Student[] = presetData.students;
         try {
-          const savedStudents = JSON.parse(localStorage.getItem('seatcraft_students') || 'null');
-          if (Array.isArray(savedStudents) && savedStudents.length > 0 && savedStudents.every((s) => s?.rollNo && s?.subject)) {
-            initialStudents = savedStudents;
+          const [roomsRes, presetRes] = await Promise.all([
+            fetch(`${API_BASE}/api/rooms`),
+            fetch(`${API_BASE}/api/rosters/preset`),
+          ]);
+          if (cancelled) return;
+          if (!roomsRes.ok || !presetRes.ok) {
+            const status = !roomsRes.ok ? roomsRes.status : presetRes.status;
+            const err = new Error(`HTTP ${status} while loading initial data`);
+            if (status >= 500 && attempt < MAX_ATTEMPTS) {
+              lastErr = err;
+            } else {
+              throw err;
+            }
+          } else {
+            const roomsData = await roomsRes.json();
+            const presetData = await presetRes.json();
+            if (cancelled) return;
+            let initialRooms: Room[] = roomsData.rooms;
+            try {
+              const parsed = JSON.parse(localStorage.getItem('seatcraft_rooms') || 'null');
+              if (Array.isArray(parsed) && parsed.length > 0 && parsed.every(isValidRoom)) {
+                initialRooms = parsed;
+              }
+            } catch {
+              localStorage.removeItem('seatcraft_rooms');
+            }
+            let initialStudents: Student[] = presetData.students;
+            try {
+              const savedStudents = JSON.parse(localStorage.getItem('seatcraft_students') || 'null');
+              if (Array.isArray(savedStudents) && savedStudents.length > 0 && savedStudents.every((s) => s?.rollNo && s?.subject)) {
+                initialStudents = savedStudents;
+              }
+            } catch {
+              localStorage.removeItem('seatcraft_students');
+            }
+            setRooms(initialRooms);
+            setStudents(initialStudents);
+            if (initialRooms.length > 0) setActiveRoomId(initialRooms[0].id);
+            addLog('INIT', `Loaded ${initialRooms.length} rooms and ${initialStudents.length} students`, 'ok');
+            setInitializing(false);
+            return;
           }
-        } catch {
-          localStorage.removeItem('seatcraft_students');
+        } catch (err) {
+          if (cancelled) return;
+          lastErr = err;
+          if (err instanceof Error && err.message.startsWith('HTTP 4')) break;
         }
-        setRooms(initialRooms);
-        setStudents(initialStudents);
-        if (initialRooms.length > 0) setActiveRoomId(initialRooms[0].id);
-        addLog('INIT', `Loaded ${initialRooms.length} rooms and ${initialStudents.length} students`, 'ok');
-      } catch (err) {
-        const msg = err instanceof Error ? err.message : 'Backend unreachable on port 4000';
-        showToast(`Could not load initial data: ${msg}`, 'err');
-        addLog('ERROR', `Initial load failed: ${msg}`, 'err');
-      } finally {
-        setInitializing(false);
+        if (attempt < MAX_ATTEMPTS) {
+          await new Promise<void>((resolve) => {
+            retryTimer = window.setTimeout(resolve, RETRY_DELAY_MS);
+          });
+        }
       }
+      if (cancelled) return;
+      const msg = lastErr instanceof Error ? lastErr.message : 'Backend unreachable';
+      showToast(`Could not load initial data: ${msg}`, 'err');
+      addLog('ERROR', `Initial load failed: ${msg}`, 'err');
+      setInitializing(false);
     }
     init();
+    return () => {
+      cancelled = true;
+      if (retryTimer !== undefined) window.clearTimeout(retryTimer);
+    };
   }, [showToast, addLog]);
 
   useEffect(() => {
@@ -1319,7 +1358,7 @@ export default function App() {
         <IcoBrand />
         <div className="loading-ring" />
         <div style={{ fontSize: 15, fontWeight: 600 }}>Loading SeatCraft...</div>
-        <div style={{ fontSize: 12, color: 'var(--muted)' }}>Fetching rooms and roster (may take ~20s if server is waking up)</div>
+        <div style={{ fontSize: 12, color: 'var(--muted)' }}>{initStatus}</div>
       </div>
     );
   }
