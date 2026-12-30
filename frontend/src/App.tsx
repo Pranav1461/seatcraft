@@ -11,6 +11,14 @@ import {
 } from '../../shared/types';
 import { csvCell, parsePlanCsv } from '../../shared/csv';
 import { isValidRoom, scorePlan } from '../../shared/scorer';
+import {
+  fetchPreset,
+  fetchRooms,
+  postFixAffected,
+  postOptimize,
+  postParseRoster,
+  postScore,
+} from './api';
 
 type TabScreen = 'planner' | 'editor' | 'rosters' | 'compare' | 'alerts' | 'settings';
 type ThemeMode = 'dark' | 'light';
@@ -68,7 +76,6 @@ interface UiPrefs {
   maxIterations: number;
 }
 
-const API_BASE = import.meta.env.VITE_API_URL ?? 'http://localhost:4000';
 const STORAGE_KEY = 'seatcraft_state_v2';
 
 const DEFAULT_EXAM_META: ExamMeta = {
@@ -388,81 +395,49 @@ export default function App() {
 
   useEffect(() => {
     let cancelled = false;
-    let retryTimer: number | undefined;
-    const MAX_ATTEMPTS = 8;
-    const RETRY_DELAY_MS = 4000;
-
     async function init() {
-      let lastErr: unknown;
-      for (let attempt = 1; attempt <= MAX_ATTEMPTS; attempt++) {
+      try {
+        setInitStatus('Loading rooms and roster…');
+        const [{ data: roomsData, offline: rOff }, { data: presetData, offline: pOff }] = await Promise.all([
+          fetchRooms(),
+          fetchPreset(),
+        ]);
         if (cancelled) return;
-        if (attempt > 1) {
-          setInitStatus(`Waking up server… (attempt ${attempt}/${MAX_ATTEMPTS})`);
-        }
+        let initialRooms: Room[] = roomsData.rooms;
         try {
-          const [roomsRes, presetRes] = await Promise.all([
-            fetch(`${API_BASE}/api/rooms`),
-            fetch(`${API_BASE}/api/rosters/preset`),
-          ]);
-          if (cancelled) return;
-          if (!roomsRes.ok || !presetRes.ok) {
-            const status = !roomsRes.ok ? roomsRes.status : presetRes.status;
-            const err = new Error(`HTTP ${status} while loading initial data`);
-            if (status >= 500 && attempt < MAX_ATTEMPTS) {
-              lastErr = err;
-            } else {
-              throw err;
-            }
-          } else {
-            const roomsData = await roomsRes.json();
-            const presetData = await presetRes.json();
-            if (cancelled) return;
-            let initialRooms: Room[] = roomsData.rooms;
-            try {
-              const parsed = JSON.parse(localStorage.getItem('seatcraft_rooms') || 'null');
-              if (Array.isArray(parsed) && parsed.length > 0 && parsed.every(isValidRoom)) {
-                initialRooms = parsed;
-              }
-            } catch {
-              localStorage.removeItem('seatcraft_rooms');
-            }
-            let initialStudents: Student[] = presetData.students;
-            try {
-              const savedStudents = JSON.parse(localStorage.getItem('seatcraft_students') || 'null');
-              if (Array.isArray(savedStudents) && savedStudents.length > 0 && savedStudents.every((s) => s?.rollNo && s?.subject)) {
-                initialStudents = savedStudents;
-              }
-            } catch {
-              localStorage.removeItem('seatcraft_students');
-            }
-            setRooms(initialRooms);
-            setStudents(initialStudents);
-            if (initialRooms.length > 0) setActiveRoomId(initialRooms[0].id);
-            addLog('INIT', `Loaded ${initialRooms.length} rooms and ${initialStudents.length} students`, 'ok');
-            setInitializing(false);
-            return;
+          const parsed = JSON.parse(localStorage.getItem('seatcraft_rooms') || 'null');
+          if (Array.isArray(parsed) && parsed.length > 0 && parsed.every(isValidRoom)) {
+            initialRooms = parsed;
           }
-        } catch (err) {
-          if (cancelled) return;
-          lastErr = err;
-          if (err instanceof Error && err.message.startsWith('HTTP 4')) break;
+        } catch {
+          localStorage.removeItem('seatcraft_rooms');
         }
-        if (attempt < MAX_ATTEMPTS) {
-          await new Promise<void>((resolve) => {
-            retryTimer = window.setTimeout(resolve, RETRY_DELAY_MS);
-          });
+        let initialStudents: Student[] = presetData.students;
+        try {
+          const savedStudents = JSON.parse(localStorage.getItem('seatcraft_students') || 'null');
+          if (Array.isArray(savedStudents) && savedStudents.length > 0 && savedStudents.every((s) => s?.rollNo && s?.subject)) {
+            initialStudents = savedStudents;
+          }
+        } catch {
+          localStorage.removeItem('seatcraft_students');
         }
+        setRooms(initialRooms);
+        setStudents(initialStudents);
+        if (initialRooms.length > 0) setActiveRoomId(initialRooms[0].id);
+        const modeNote = rOff || pOff ? ' (local engine — backend sleeping/offline)' : '';
+        addLog('INIT', `Loaded ${initialRooms.length} rooms and ${initialStudents.length} students${modeNote}`, 'ok');
+      } catch (err) {
+        if (cancelled) return;
+        const msg = err instanceof Error ? err.message : 'Unable to initialize';
+        showToast(`Could not load initial data: ${msg}`, 'err');
+        addLog('ERROR', `Initial load failed: ${msg}`, 'err');
+      } finally {
+        if (!cancelled) setInitializing(false);
       }
-      if (cancelled) return;
-      const msg = lastErr instanceof Error ? lastErr.message : 'Backend unreachable';
-      showToast(`Could not load initial data: ${msg}`, 'err');
-      addLog('ERROR', `Initial load failed: ${msg}`, 'err');
-      setInitializing(false);
     }
     init();
     return () => {
       cancelled = true;
-      if (retryTimer !== undefined) window.clearTimeout(retryTimer);
     };
   }, [showToast, addLog]);
 
@@ -483,15 +458,9 @@ export default function App() {
     ): Promise<PenaltyReport | null> => {
       if (Object.keys(nextAssignments).length === 0 || nextRooms.length === 0) return null;
       try {
-        const res = await fetch(`${API_BASE}/api/score`, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ rooms: nextRooms, assignments: nextAssignments, students: nextStudents, rules: nextRules }),
-        });
-        const data = await res.json();
-        if (!res.ok) throw new Error(data.error ?? `HTTP ${res.status}`);
-        setReport(data as PenaltyReport);
-        return data as PenaltyReport;
+        const { data } = await postScore(nextRooms, nextAssignments, nextStudents, nextRules);
+        setReport(data);
+        return data;
       } catch (err) {
         const msg = err instanceof Error ? err.message : 'Failed to score plan';
         showToast(`Scoring error: ${msg}`, 'err');
@@ -567,13 +536,7 @@ export default function App() {
   async function runAutoAssign() {
     setBusy(true);
     try {
-      const res = await fetch(`${API_BASE}/api/optimize`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ rooms, students, rules, maxIterations: prefs.maxIterations }),
-      });
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.error ?? `Optimizer failed (HTTP ${res.status})`);
+      const { data, offline } = await postOptimize(rooms, students, rules, prefs.maxIterations);
       if (Object.keys(assignments).length > 0) {
         setHistory((h) => [...h.slice(-19), assignments]);
         setFuture([]);
@@ -584,6 +547,7 @@ export default function App() {
       setSelectedKey(null);
       setSubjectFilter('ALL');
       setPastPlanLabel('Sequential Baseline');
+      const localTag = offline ? ' (local)' : '';
       if (data.report.breakdown.unseated > 0) {
         showToast(
           `Warning: ${data.report.breakdown.unseated} student(s) could not fit — add room capacity.`,
@@ -592,13 +556,13 @@ export default function App() {
         addLog('WARN', `Capacity overflow: ${data.report.breakdown.unseated} unseated student(s)`, 'warn');
       } else {
         showToast(
-          `Auto-assigned in ${data.runtimeMs ?? '?'} ms · ${data.report.totalPenalty} pts`,
+          `Auto-assigned in ${data.runtimeMs ?? '?'} ms${localTag} · ${data.report.totalPenalty} pts`,
           data.report.totalPenalty === 0 ? 'ok' : 'warn'
         );
       }
       addLog(
         'OPTIMIZE',
-        `Auto-assigned ${students.length} students in ${data.runtimeMs ?? '?'} ms (${data.report.totalPenalty} pts)`,
+        `Auto-assigned ${students.length} students in ${data.runtimeMs ?? '?'} ms${localTag} (${data.report.totalPenalty} pts)`,
         data.report.totalPenalty === 0 ? 'ok' : 'warn'
       );
 
@@ -614,13 +578,11 @@ export default function App() {
           }
         }
       }
-      const baseRes = await fetch(`${API_BASE}/api/score`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ rooms, assignments: naive, students, rules }),
-      });
-      if (baseRes.ok) {
-        setBaselineReport(await baseRes.json());
+      try {
+        const { data: baseData } = await postScore(rooms, naive, students, rules);
+        setBaselineReport(baseData);
+      } catch {
+        // Non-fatal baseline score failure
       }
     } catch (err) {
       const msg = err instanceof Error ? err.message : 'Unable to reach optimizer API';
@@ -665,13 +627,7 @@ export default function App() {
   async function handleFixAffected(updatedRooms = rooms, updatedStudents = students, note?: string) {
     setBusy(true);
     try {
-      const res = await fetch(`${API_BASE}/api/fix-affected`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ rooms: updatedRooms, students: updatedStudents, assignments, rules }),
-      });
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.error ?? `HTTP ${res.status}`);
+      const { data } = await postFixAffected(updatedRooms, updatedStudents, assignments, rules);
       setHistory((h) => [...h.slice(-19), assignments]);
       setFuture([]);
       setAssignments(data.assignments);
@@ -979,9 +935,7 @@ export default function App() {
 
   async function doReloadPreset() {
     try {
-      const res = await fetch(`${API_BASE}/api/rosters/preset`);
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.error ?? `HTTP ${res.status}`);
+      const { data } = await fetchPreset();
       setStudents(data.students);
       setAssignments({});
       setReport(null);
@@ -1027,14 +981,9 @@ export default function App() {
         showToast('CSV file is empty.', 'err');
         return;
       }
-      const res = await fetch(`${API_BASE}/api/rosters/parse`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ csvText }),
-      });
-      const data = await res.json();
-      if (!res.ok || !data.students?.length) {
-        throw new Error(data.error ?? 'No valid rows found. Expected: rollNo,name,subject,needsAccessible');
+      const { data } = await postParseRoster(csvText);
+      if (!data.students?.length) {
+        throw new Error('No valid rows found. Expected: rollNo,name,subject,needsAccessible');
       }
 
       const applyImport = () => {
@@ -1128,14 +1077,8 @@ export default function App() {
           `Unknown roomId(s): ${unknownIds.join(', ')}. Valid IDs: ${Array.from(validRoomIds).join(', ')}`
         );
       }
-      const res = await fetch(`${API_BASE}/api/score`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ rooms, assignments: parsed.assignments, students: parsed.students, rules }),
-      });
-      const scored = await res.json();
-      if (!res.ok) throw new Error(scored.error ?? `HTTP ${res.status}`);
-      setBaselineReport(scored as PenaltyReport);
+      const { data: scored } = await postScore(rooms, parsed.assignments, parsed.students, rules);
+      setBaselineReport(scored);
       setPastPlanLabel(file.name);
       addLog('COMPARE', `Scored past plan "${file.name}" (${scored.totalPenalty} pts)`, scored.totalPenalty === 0 ? 'ok' : 'warn');
       showToast(`Scored ${file.name}: ${scored.totalPenalty} pts`, 'ok');
@@ -1187,12 +1130,10 @@ export default function App() {
           setRules(DEFAULT_RULES);
           setPrefs(DEFAULT_PREFS);
           setExamMeta(DEFAULT_EXAM_META);
-          const [roomsRes, presetRes] = await Promise.all([
-            fetch(`${API_BASE}/api/rooms`),
-            fetch(`${API_BASE}/api/rosters/preset`),
+          const [{ data: roomsData }, { data: presetData }] = await Promise.all([
+            fetchRooms(),
+            fetchPreset(),
           ]);
-          const roomsData = await roomsRes.json();
-          const presetData = await presetRes.json();
           setRooms(roomsData.rooms);
           setStudents(presetData.students);
           setActiveRoomId(roomsData.rooms[0]?.id ?? '');
